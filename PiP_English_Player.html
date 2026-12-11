@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101114">
+<title>PiP English Player</title>
+<style>
+  :root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100svh; background: #101114; color: #f4f4f5; }
+  main { width: min(100%, 760px); margin: 0 auto; padding: max(22px, env(safe-area-inset-top)) 18px max(30px, env(safe-area-inset-bottom)); }
+  header { margin: 8px 0 22px; }
+  .eyebrow { color: #9ca3af; font-size: 12px; letter-spacing: .16em; font-weight: 700; }
+  h1 { margin: 7px 0 5px; font-size: 25px; line-height: 1.2; }
+  .sub { margin: 0; color: #a1a1aa; font-size: 14px; line-height: 1.5; }
+  .panel { background: #1b1c21; border: 1px solid #30323a; border-radius: 18px; padding: 16px; margin: 14px 0; }
+  .pick { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 50px; border: 1px solid #555965; border-radius: 13px; color: #fff; background: #292b33; font-size: 16px; font-weight: 650; cursor: pointer; }
+  .pick:active, button:active { opacity: .8; }
+  input[type=file] { display:none; }
+  #filename { color:#b8bac3; font-size:13px; margin:10px 2px 0; overflow-wrap:anywhere; }
+  .screen { background:#050506; border-radius:14px; overflow:hidden; min-height:180px; display:grid; place-items:center; }
+  video { display:block; width:100%; max-height:62vh; background:#050506; }
+  .empty { text-align:center; padding:34px 18px; color:#9699a4; font-size:14px; line-height:1.6; }
+  .actions { display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-top:14px; }
+  button { min-height:48px; border-radius:12px; border:1px solid #454955; background:#292b33; color:#f8fafc; font-size:15px; font-weight:650; cursor:pointer; }
+  #pipButton { border-color:#9d9ffb; background:#5658bb; }
+  button:disabled { opacity:.42; cursor:not-allowed; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:14px; }
+  label { color:#b9bbc4; font-size:14px; }
+  select { background:#292b33; color:#fff; border:1px solid #454955; border-radius:10px; padding:10px 12px; font-size:14px; }
+  #status { margin:12px 2px 0; min-height:38px; color:#c5c7d0; font-size:13px; line-height:1.55; }
+  .note { color:#a1a1aa; font-size:12px; line-height:1.65; margin:0; }
+  .good { color:#9ee6ba !important; }
+  .warn { color:#ffd28a !important; }
+  @media (max-width:420px) { h1{font-size:23px} main{padding-left:14px;padding-right:14px} }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">STUDY PLAYER</div>
+    <h1>PiP English Player</h1>
+    <p class="sub">動画を選んで再生し、ほかのアプリを使いながら小窓で視聴できます。</p>
+  </header>
+
+  <section class="panel">
+    <label class="pick" for="fileInput">＋ 動画ファイルを選択</label>
+    <input id="fileInput" type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm">
+    <div id="filename">まだ動画が選択されていません</div>
+  </section>
+
+  <section class="panel">
+    <div class="screen" id="screen">
+      <div class="empty" id="empty">ここに動画が表示されます。<br>MP4形式がおすすめです。</div>
+      <video id="video" controls playsinline webkit-playsinline preload="metadata" hidden></video>
+    </div>
+    <div class="actions">
+      <button id="playButton" disabled>▶ 再生</button>
+      <button id="pipButton" disabled>▣ PiPで小窓再生</button>
+    </div>
+    <div class="row">
+      <label for="speed">再生速度</label>
+      <select id="speed">
+        <option value="0.75">0.75倍</option>
+        <option value="1" selected>1.0倍</option>
+        <option value="1.25">1.25倍</option>
+        <option value="1.5">1.5倍</option>
+        <option value="2">2.0倍</option>
+      </select>
+    </div>
+    <div id="status" aria-live="polite">Safariで開くと、対応している場合にPiPを利用できます。</div>
+  </section>
+
+  <section class="panel">
+    <p class="note"><strong>使い方</strong><br>1.「動画ファイルを選択」で「ファイル」アプリ内の動画を選びます。<br>2. 再生を開始します。<br>3.「PiPで小窓再生」を押します。小窓が表示されたら、ホーム画面へ戻ったり別のアプリに切り替えたりできます。</p>
+  </section>
+  <p class="note">このページはSafariのタブで使ってください。ホーム画面に追加したWebアプリでは、iOSの環境によってPiPが動作しない既知の問題があります。</p>
+</main>
+<script>
+(() => {
+  const fileInput = document.getElementById('fileInput');
+  const video = document.getElementById('video');
+  const empty = document.getElementById('empty');
+  const filename = document.getElementById('filename');
+  const playButton = document.getElementById('playButton');
+  const pipButton = document.getElementById('pipButton');
+  const speed = document.getElementById('speed');
+  const status = document.getElementById('status');
+  let currentUrl = null;
+
+  function say(message, kind = '') {
+    status.textContent = message;
+    status.className = kind;
+  }
+  function pipSupported() {
+    if (typeof video.webkitSupportsPresentationMode === 'function') {
+      return video.webkitSupportsPresentationMode('picture-in-picture') &&
+             typeof video.webkitSetPresentationMode === 'function';
+    }
+    return Boolean(document.pictureInPictureEnabled && typeof video.requestPictureInPicture === 'function');
+  }
+  function updatePip() {
+    const supported = video.readyState >= 1 && pipSupported();
+    pipButton.disabled = !supported;
+    if (video.readyState < 1) {
+      say('動画を選択してください。');
+    } else if (!supported) {
+      say('この再生環境ではPiPが利用できません。Safariの通常のタブで開いているか確認してください。', 'warn');
+    } else {
+      say('PiPに対応しています。再生を開始してからボタンを押してください。', 'good');
+    }
+  }
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    if (currentUrl) URL.revokeObjectURL(currentUrl);
+    currentUrl = URL.createObjectURL(file);
+    video.src = currentUrl;
+    video.hidden = false;
+    empty.hidden = true;
+    filename.textContent = file.name;
+    playButton.disabled = false;
+    pipButton.disabled = true;
+    say('動画を読み込んでいます…');
+    video.load();
+  });
+
+  video.addEventListener('loadedmetadata', updatePip);
+  video.addEventListener('error', () => say('動画を読み込めませんでした。MP4（H.264/AAC）形式を試してください。', 'warn'));
+  video.addEventListener('webkitpresentationmodechanged', () => {
+    if (video.webkitPresentationMode === 'picture-in-picture') say('PiPで再生中です。', 'good');
+    else say('通常の再生画面に戻りました。');
+  });
+
+  playButton.addEventListener('click', async () => {
+    if (!video.src) return;
+    try {
+      if (video.paused) {
+        await video.play();
+        playButton.textContent = 'Ⅱ 一時停止';
+      } else {
+        video.pause();
+        playButton.textContent = '▶ 再生';
+      }
+    } catch (error) {
+      say('再生できませんでした。動画形式を確認してください。', 'warn');
+    }
+  });
+  video.addEventListener('play', () => { playButton.textContent = 'Ⅱ 一時停止'; });
+  video.addEventListener('pause', () => { playButton.textContent = '▶ 再生'; });
+  video.addEventListener('ended', () => { playButton.textContent = '▶ もう一度再生'; });
+  speed.addEventListener('change', () => { video.playbackRate = Number(speed.value); });
+
+  pipButton.addEventListener('click', async () => {
+    try {
+      if (typeof video.webkitSetPresentationMode === 'function' &&
+          typeof video.webkitSupportsPresentationMode === 'function') {
+        if (!video.webkitSupportsPresentationMode('picture-in-picture')) {
+          say('このSafari環境ではPiPが利用できません。', 'warn');
+          return;
+        }
+        video.webkitSetPresentationMode(
+          video.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture'
+        );
+      } else if (document.pictureInPictureEnabled && typeof video.requestPictureInPicture === 'function') {
+        if (document.pictureInPictureElement === video) await document.exitPictureInPicture();
+        else await video.requestPictureInPicture();
+      } else {
+        say('このブラウザはPiPに対応していません。Safariで開いてください。', 'warn');
+      }
+    } catch (error) {
+      say('PiPを開始できませんでした。動画を再生してから、もう一度押してください。', 'warn');
+    }
+  });
+
+  window.addEventListener('pagehide', () => {
+    // Keep the selected video URL alive while the page is active; cleanup on unload only.
+  });
+  updatePip();
+})();
+</script>
+</body>
+</html>
